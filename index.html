@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Random Scripture</title>
+  <meta name="description" content="A warm, simple page that shows a random Bible verse each time you scan or load." />
+  <style>
+    :root { --bg:#f8f3ea; --ink:#2b2118; --accent:#a86b3d; --paper:#fffaf1; --highlight:#ffefb8; --shadow:rgba(0,0,0,.18); }
+    *{box-sizing:border-box}
+    html,body{margin:0;background:var(--bg);color:var(--ink);font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial}
+    header{position:sticky;top:0;z-index:5;background:linear-gradient(180deg,#fff,#fbf6ee);border-bottom:1px solid #eadfcd;padding:12px 16px;display:flex;align-items:center;justify-content:space-between}
+    header h1{margin:0;font-size:18px;color:var(--accent);letter-spacing:.3px}
+    main{min-height:calc(100dvh - 56px);display:grid;place-items:center;padding:18px}
+    .card{width:min(900px,92vw);background:var(--paper);border-radius:14px;box-shadow:0 20px 48px var(--shadow),inset 0 0 0 1px #eadfcd;padding:clamp(18px,3vw,32px);display:grid;gap:12px}
+    .ref{color:var(--accent);font-weight:600}
+    .text{font-size:clamp(18px,2.8vw,24px);line-height:1.6;background:var(--highlight);padding:10px 12px;border-radius:10px}
+    .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+    button,a.btn{border:1px solid #e5d6c2;background:#fff;padding:10px 12px;border-radius:10px;font-size:14px;box-shadow:0 1px 0 #f5ece0 inset;color:var(--ink);text-decoration:none}
+    button:hover,a.btn:hover{background:#fff7ea;cursor:pointer}
+    footer{text-align:center;color:#8b7663;font-size:12px;padding:12px}
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Random Scripture</h1>
+    <div class="row">
+      <a class="btn" href="qr.html">QR Maker</a>
+      <button id="speakBtn">🔊 Speak</button>
+      <button id="againBtn">⟳ Another verse</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="card">
+      <div class="ref" id="ref"></div>
+      <div class="text" id="text"></div>
+      <div class="row">
+        <button id="copyBtn">Copy verse</button>
+        <button id="shareBtn">Copy link to this verse</button>
+      </div>
+      <small>Every page load (or “Another verse”) picks a verse at random. Use the link button to save/share one you like.</small>
+    </div>
+  </main>
+  <footer>Warm theme • Random every time • Public-domain KJV sample</footer>
+
+  <script>
+    async function loadDB(){ const r = await fetch('data/kjv_sample.json'); return r.json(); }
+    function allRefs(db){ const out=[]; for(const b in db){ for(const ch in db[b]){ for(const v in db[b][ch]) out.push({book:b,chapter:ch,verse:v,text:db[b][ch][v]}); } } return out; }
+    function refStr(r){ return `${r.book} ${r.chapter}:${r.verse}`; }
+    function speak(t){ if(!('speechSynthesis' in window)) return alert('Speech not supported.');
+      speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(t);
+      const v=speechSynthesis.getVoices().find(v=>/en(-|_|\b)/i.test(v.lang)); if(v) u.voice=v; speechSynthesis.speak(u); }
+    function setContent(r){ document.getElementById('ref').textContent = refStr(r); document.getElementById('text').textContent = r.text; current=r; }
+    function pickRandom(a){ return a[Math.floor(Math.random()*a.length)]; }
+    let current=null, list=null;
+    async function init(){
+      const db = await loadDB(); list = allRefs(db);
+      const hash = decodeURIComponent(location.hash.replace(/^#/, '')).trim();
+      const m = hash.match(/^([1-3]?\s?[A-Za-z]+)\s+(\d+):(\d+)$/);
+      if(m){ const [,book,ch,v]=m; const text=(db[book]||{})[ch]?.[v]; setContent(text?{book,chapter:ch,verse:v,text}:pickRandom(list)); }
+      else setContent(pickRandom(list));
+      document.getElementById('againBtn').addEventListener('click',()=>{ setContent(pickRandom(list)); history.replaceState(null,'','#'); });
+      document.getElementById('speakBtn').addEventListener('click',()=>speak(document.getElementById('text').textContent));
+      document.getElementById('copyBtn').addEventListener('click', async()=>{
+        const s = refStr(current) + " — " + current.text; try{ await navigator.clipboard.writeText(s); alert('Copied verse.'); }catch{ prompt('Copy:', s); }
+      });
+      document.getElementById('shareBtn').addEventListener('click', async()=>{
+        const url = location.origin + location.pathname + '#' + encodeURIComponent(refStr(current));
+        try{ await navigator.clipboard.writeText(url); alert('Copied link.'); }catch{ prompt('Copy link:', url); }
+      });
+    }
+    init();
+  </script>
+</body>
+</html>
